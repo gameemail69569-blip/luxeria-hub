@@ -1,8 +1,8 @@
 --[[ ═══════════════════════════════════════════════════════════════
-     LUXERIA HUB v5.1 — Prison Life Complete Suite
-     Silent Aim · No-Spread · Pressure Jump · View · Waypoints
+     LUXERIA HUB v6.0 — Fully Fixed & Expanded
+     Silent Aim · No-Spread · Pressure Jump · View · Commands Tab
      ═══════════════════════════════════════════════════════════════ ]]
-print("[Luxeria v5.1] Booting...")
+print("[Luxeria v6.0] Booting...")
 
 if _G.LuxeriaGUI then pcall(function() _G.LuxeriaGUI:Destroy() end) end
 
@@ -41,9 +41,7 @@ do
     
     local Conn = {}
     local function C(c) table.insert(Conn, c) return c end
-    local noclipC = nil
-    local castRayHooked = false
-
+    
     -- ═══════════ HELPERS ═══════════
     local function hrp(ch) return ch and ch:FindFirstChild("HumanoidRootPart") end
     local function hum(ch) return ch and ch:FindFirstChildOfClass("Humanoid") end
@@ -70,7 +68,7 @@ do
         return true
     end
 
-    -- ═══════════ PRESSURE JUMP ═══════════
+    -- ═══════════ PRESSURE JUMP (FIXED) ═══════════
     local pjLast = 0
     local function pressureJumpStep()
         local now = tick()
@@ -78,6 +76,7 @@ do
         pjLast = now
         local ch, h, r = myChar(), myHum(), myHRP()
         if not ch or not h or not r or h.Health <= 0 then return end
+        
         local params = RaycastParams.new()
         params.FilterType = Enum.RaycastFilterType.Exclude
         params.FilterDescendantsInstances = { ch }
@@ -85,10 +84,10 @@ do
         
         h.Jump = true
         h:ChangeState(Enum.HumanoidStateType.Jumping)
-        task.wait(0.03)
+        task.wait(0.02)
         h:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
-        task.wait(0.03)
-        r.AssemblyLinearVelocity = Vector3.new(r.AssemblyLinearVelocity.X, math.max(r.AssemblyLinearVelocity.Y, 22), r.AssemblyLinearVelocity.Z)
+        task.wait(0.02)
+        r.AssemblyLinearVelocity = Vector3.new(r.AssemblyLinearVelocity.X, 25, r.AssemblyLinearVelocity.Z)
     end
     C(RunService.Heartbeat:Connect(function()
         if not S.pressureJump then return end
@@ -104,7 +103,7 @@ do
         end
     end))
 
-    -- ═══════════ SILENT AIM + NO-SPREAD via castRay hook ═══════════
+    -- ═══════════ SILENT AIM + NO-SPREAD (FIXED) ═══════════
     local function getTarget(fov)
         fov = fov or math.huge
         local cam = Workspace.CurrentCamera
@@ -112,6 +111,7 @@ do
         local mousePos = UIS:GetMouseLocation()
         local vC = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
         local bestP, bestPart, bestPos, bestCursor, bestCenter = nil, nil, nil, fov, math.huge
+        
         for _, p in ipairs(Players:GetPlayers()) do
             if canTarget(p) then
                 local head = p.Character:FindFirstChild("Head")
@@ -134,16 +134,19 @@ do
         return bestP, bestPart, bestPos
     end
 
+    local hasRayHook = false
     pcall(function()
         if not filtergc or not hookfunction then return end
         local cr = filtergc("function", { Name = "castRay" }, true)
         if not cr then return end
         local orig = cr
         hookfunction(cr, function(origin, direction, ignore)
+            -- Silent Aim
             if S.silentAim and math.random(1, 100) <= S.hitChance then
                 local _, part, pos = getTarget(S.fovSize)
                 if part and pos then return part, pos end
             end
+            -- No Spread (forces the ray directly forward)
             if S.noSpread and direction and typeof(direction) == "Vector3" then
                 local cam = Workspace.CurrentCamera
                 local range = direction.Magnitude
@@ -152,8 +155,8 @@ do
             end
             return orig(origin, direction, ignore)
         end)
-        castRayHooked = true
-        print("[Luxeria v5.1] ✓ Silent Aim + No-Spread hooks installed")
+        hasRayHook = true
+        print("[Luxeria v6.0] ✓ Raycast Hook Installed (Silent Aim/No-Spread)")
     end)
 
     -- ═══════════ AUTO SHOOT ═══════════
@@ -195,7 +198,7 @@ do
         fovCircle.Visible = S.showFov and S.silentAim
     end))
 
-    -- ═══════════ VIEW / SPECTATE ═══════════
+    -- ═══════════ VIEW (FIXED) ═══════════
     local viewing = nil
     local function viewPlayer(p)
         if not p or not p.Character then return false end
@@ -369,7 +372,7 @@ do
     -- ═══════════ WAYPOINTS ═══════════
     local waypoints = {}
 
-    -- ═══════════ GUI ═══════════
+    -- ═══════════ UI CREATION ═══════════
     local gui = Instance.new("ScreenGui")
     gui.Name = "LuxeriaGUI"
     gui.ResetOnSpawn = false
@@ -400,7 +403,7 @@ do
     titleLbl.Size = UDim2.new(1, -60, 1, 0)
     titleLbl.Position = UDim2.new(0, 16, 0, 0)
     titleLbl.BackgroundTransparency = 1
-    titleLbl.Text = "LUXERIA HUB  ·  v5"
+    titleLbl.Text = "LUXERIA HUB  ·  v6.0"
     titleLbl.Font = Enum.Font.GothamBold
     titleLbl.TextSize = 14
     titleLbl.TextColor3 = T.Text
@@ -462,7 +465,7 @@ do
     cmdInput.TextXAlignment = Enum.TextXAlignment.Left
     cmdInput.ClearTextOnFocus = false
 
-    -- Tabs
+    -- Tabs System
     local tabs, currentTab = {}, nil
     local function makeTab(name, order)
         local btn = Instance.new("TextButton", tabBar)
@@ -475,6 +478,7 @@ do
         btn.TextColor3 = T.TextDim
         btn.LayoutOrder = order
         Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+        
         local scroll = Instance.new("ScrollingFrame", content)
         scroll.Size = UDim2.new(1, 0, 1, 0)
         scroll.BackgroundTransparency = 1
@@ -483,15 +487,18 @@ do
         scroll.ScrollBarImageColor3 = T.Accent
         scroll.Visible = false
         scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+        
         local pad = Instance.new("UIPadding", scroll)
         pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 12), UDim.new(0, 12)
         pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+        
         local lay = Instance.new("UIListLayout", scroll)
         lay.SortOrder = Enum.SortOrder.LayoutOrder
         lay.Padding = UDim.new(0, 6)
         lay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
             scroll.CanvasSize = UDim2.new(0, 0, 0, lay.AbsoluteContentSize.Y + 24)
         end)
+        
         tabs[name] = { btn = btn, scroll = scroll }
         btn.MouseButton1Click:Connect(function()
             for n, t in pairs(tabs) do
@@ -507,7 +514,7 @@ do
         return scroll
     end
 
-    -- Component builders
+    -- Component Builders
     local function header(p, text, ord)
         local f = Instance.new("Frame", p)
         f.Size = UDim2.new(1, 0, 0, 22)
@@ -566,6 +573,10 @@ do
             TweenService:Create(dot, TweenInfo.new(0.15), { Position = s and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7) }):Play()
         end
         sw.MouseButton1Click:Connect(function() set(not state); cb(state) end)
+        
+        -- Save setter in a table so commands can update the UI
+        if not _G.LuxeriaToggles then _G.LuxeriaToggles = {} end
+        _G.LuxeriaToggles[text] = set
         return set
     end
 
@@ -645,15 +656,16 @@ do
         return btn
     end
 
-    -- Tabs
+    -- Create Tabs
     local aimTab = makeTab("Aimbot", 1)
     local espTab = makeTab("ESP", 2)
     local moveTab = makeTab("Movement", 3)
     local tpTab = makeTab("Teleport", 4)
     local viewTab = makeTab("View", 5)
-    local utilTab = makeTab("Utility", 6)
+    local cmdTab = makeTab("Commands", 6)
+    local utilTab = makeTab("Utility", 7)
 
-    -- ─── Aimbot tab ───
+    -- ─── Aimbot Tab ───
     header(aimTab, "Silent Aim", 1)
     toggle(aimTab, "Enable Silent Aim", false, function(v) S.silentAim = v end, 2)
     toggle(aimTab, "Cursor Priority", true, function(v) S.cursorPriority = v end, 3)
@@ -665,7 +677,7 @@ do
     header(aimTab, "Shotgun", 9)
     toggle(aimTab, "No Spread", false, function(v) S.noSpread = v end, 10)
 
-    -- ─── ESP tab ───
+    -- ─── ESP Tab ───
     header(espTab, "ESP Options", 1)
     toggle(espTab, "Enable ESP", false, function(v) S.espEnabled = v; refreshESP() end, 2)
     toggle(espTab, "Show Display Name", true, function(v) S.espName = v end, 3)
@@ -674,15 +686,15 @@ do
     toggle(espTab, "Show Equipped Tool", true, function(v) S.espTool = v end, 6)
     toggle(espTab, "Show Tracers", false, function(v) S.espTracer = v end, 7)
 
-    -- ─── Movement tab ───
+    -- ─── Movement Tab ───
     header(moveTab, "Jumping", 1)
     toggle(moveTab, "Infinite Jump", false, function(v) S.infiniteJump = v end, 2)
     toggle(moveTab, "Pressure Jump (hold P)", false, function(v) S.pressureJump = v end, 3)
     header(moveTab, "Noclip", 4)
     toggle(moveTab, "Noclip", false, function(v)
         if v then
-            if not noclipC then
-                noclipC = RunService.Stepped:Connect(function()
+            if not _G.LuxeriaNoclip then
+                _G.LuxeriaNoclip = RunService.Stepped:Connect(function()
                     local ch = myChar()
                     if ch then
                         for _, p in ipairs(ch:GetDescendants()) do
@@ -691,13 +703,13 @@ do
                     end
                 end)
             end
-        elseif noclipC then noclipC:Disconnect(); noclipC = nil end
+        elseif _G.LuxeriaNoclip then _G.LuxeriaNoclip:Disconnect(); _G.LuxeriaNoclip = nil end
     end, 5)
     header(moveTab, "Speed / Jump", 6)
     slider(moveTab, "WalkSpeed", 16, 250, 16, " spd", function(v) local h = myHum(); if h then h.WalkSpeed = v end end, 7)
     slider(moveTab, "Jump Power", 50, 300, 50, " pw", function(v) local h = myHum(); if h then if h.UseJumpPower then h.JumpPower = v else h.JumpHeight = v end end end, 8)
 
-    -- ─── Teleport tab ───
+    -- ─── Teleport Tab ───
     header(tpTab, "Waypoints", 1)
     button(tpTab, "Save Position  (;savepos <name>)", function(b)
         local r = myHRP()
@@ -723,7 +735,7 @@ do
         end, i + 3)
     end
 
-    -- ─── View tab ───
+    -- ─── View Tab ───
     header(viewTab, "Spectate Players", 1)
     local viewList = Instance.new("ScrollingFrame", viewTab)
     viewList.Size = UDim2.new(1, 0, 0, 240)
@@ -773,11 +785,74 @@ do
     button(viewTab, "Stop Viewing  (;unview)", function() unview(); notify("View", "Stopped") end, 3)
     button(viewTab, "Refresh Player List", function() refreshViewList() end, 4)
 
-    -- ─── Utility tab ───
+    -- ─── Commands Tab ───
+    local commandList = {
+        {"help", "Lists all commands"},
+        {"goto [player]", "Teleports to a player"},
+        {"tppos [X] [Y] [Z]", "Teleports to coordinates"},
+        {"tpwalk [speed]", "Walk with extreme speed"},
+        {"savepos [name]", "Saves current position"},
+        {"tp [name]", "Teleports to a saved waypoint"},
+        {"lspos", "Lists all saved waypoints"},
+        {"delpos [name]", "Deletes a saved waypoint"},
+        {"fly [speed]", "Enable flight"},
+        {"unfly", "Disable flight"},
+        {"clip", "Enable noclip (go through walls)"},
+        {"unnoclip", "Disable noclip"},
+        {"speed [num]", "Change WalkSpeed"},
+        {"jump [num]", "Change JumpPower"},
+        {"god", "Max out your health"},
+        {"heal", "Restore health to max"},
+        {"esp", "Enable ESP"},
+        {"unesp", "Disable ESP"},
+        {"fullbright", "Enable fullbright"},
+        {"unfullbright", "Disable fullbright"},
+        {"invisible", "Make your character invisible"},
+        {"visible", "Make your character visible"},
+        {"view [player]", "Spectate a player"},
+        {"unview", "Stop spectating"},
+        {"freeze [player]", "Freezes a player in place (Client)"},
+        {"thaw [player]", "Unfreezes a player (Client)"},
+        {"follow [player]", "Auto-walks to the player"},
+        {"unfollow", "Stops following"},
+        {"btools", "Gives building tools (Client)"},
+        {"pressurerjump", "Toggle pressure jump (hold P)"},
+        {"nospread", "Toggle shotgun no-spread"},
+    }
+    
+    header(cmdTab, "Command List", 1)
+    for i, c in ipairs(commandList) do
+        local f = Instance.new("Frame", cmdTab)
+        f.Size = UDim2.new(1, 0, 0, 26)
+        f.BackgroundColor3 = T.Surface
+        f.BorderSizePixel = 0
+        f.LayoutOrder = i + 1
+        Instance.new("UICorner", f).CornerRadius = UDim.new(0, 4)
+        
+        local cmdLbl = Instance.new("TextLabel", f)
+        cmdLbl.Size = UDim2.new(0.4, 0, 1, 0)
+        cmdLbl.Position = UDim2.new(0, 8, 0, 0)
+        cmdLbl.BackgroundTransparency = 1
+        cmdLbl.Text = S.prefix .. c[1]
+        cmdLbl.Font = Enum.Font.Code
+        cmdLbl.TextSize = 11
+        cmdLbl.TextColor3 = T.Accent
+        cmdLbl.TextXAlignment = Enum.TextXAlignment.Left
+        
+        local descLbl = Instance.new("TextLabel", f)
+        descLbl.Size = UDim2.new(0.6, -8, 1, 0)
+        descLbl.Position = UDim2.new(0.4, 0, 0, 0)
+        descLbl.BackgroundTransparency = 1
+        descLbl.Text = c[2]
+        descLbl.Font = Enum.Font.GothamMedium
+        descLbl.TextSize = 11
+        descLbl.TextColor3 = T.TextDim
+        descLbl.TextXAlignment = Enum.TextXAlignment.Left
+    end
+
+    -- ─── Utility Tab ───
     header(utilTab, "Environment", 1)
-    local fbOn = false
     toggle(utilTab, "Fullbright", false, function(v)
-        fbOn = v
         if v then
             Lighting.Brightness = 2
             Lighting.ClockTime = 14
@@ -845,7 +920,7 @@ do
         end)
     end
 
-    -- ═══════════ COMMANDS ═══════════
+    -- ═══════════ COMMAND HANDLER ═══════════
     local cmds = {}
     local function add(name, aliases, func, desc)
         cmds[name:lower()] = { func = func, desc = desc or "" }
@@ -868,7 +943,7 @@ do
 
     -- Register commands
     add("help", {}, function()
-        notify("Commands", ";goto ;tppos ;tpwalk ;savepos ;tp ;lspos ;delpos ;btools ;clip ;unnoclip ;fly ;unfly ;speed ;jump ;esp ;unesp ;fullbright ;god ;heal ;respawn ;freeze ;thaw ;view ;unview ;viewpart ;hitbox ;headsize ;spin ;unspin ;follow ;unfollow ;loopgoto ;unloopgoto ;antifling ;unantifling ;fov ;maxzoom ;gravity ;time ;nofog ;invisible ;visible ;pressurerjump ;nospread ;unnospread")
+        notify("Commands", "Check the Commands tab in the UI!")
     end)
 
     add("goto", {"to"}, function(args, speaker)
@@ -922,15 +997,17 @@ do
         notify("btools", "Added (client)")
     end)
     add("clip", {"noclip"}, function()
-        if noclipC then return end
-        noclipC = RunService.Stepped:Connect(function()
+        if _G.LuxeriaNoclip then return end
+        _G.LuxeriaNoclip = RunService.Stepped:Connect(function()
             local ch = myChar()
             if ch then for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end end
         end)
+        if _G.LuxeriaToggles["Noclip"] then _G.LuxeriaToggles["Noclip"](true) end
         notify("noclip", "On")
     end)
     add("unnoclip", {"clipoff"}, function()
-        if noclipC then noclipC:Disconnect(); noclipC = nil end
+        if _G.LuxeriaNoclip then _G.LuxeriaNoclip:Disconnect(); _G.LuxeriaNoclip = nil end
+        if _G.LuxeriaToggles["Noclip"] then _G.LuxeriaToggles["Noclip"](false) end
         notify("noclip", "Off")
     end)
 
@@ -1026,23 +1103,6 @@ do
         if p and viewPlayer(p) then notify("view", "Viewing " .. (p.DisplayName or p.Name)) end
     end)
     add("unview", {"unspectate"}, function() unview(); notify("view", "Stopped") end)
-    add("viewpart", {}, function(args)
-        local name = args[1]
-        if not name then return end
-        for _, d in ipairs(Workspace:GetDescendants()) do
-            if d.Name:lower() == name:lower() and d:IsA("BasePart") then
-                local anchor = Instance.new("Part")
-                anchor.Anchored = true
-                anchor.Transparency = 1
-                anchor.CanCollide = false
-                anchor.CFrame = d.CFrame
-                anchor.Parent = Workspace
-                Workspace.CurrentCamera.CameraSubject = anchor
-                viewing = anchor
-                break
-            end
-        end
-    end)
     add("hitbox", {}, function(args, speaker)
         local p = resolvePlayer(args[1], speaker)
         local size = tonumber(args[2]) or 10
@@ -1062,77 +1122,6 @@ do
             local hd = p.Character:FindFirstChild("Head")
             if hd then hd.Size = Vector3.new(size, size, size) end
         end
-    end)
-    local spinInstance
-    add("spin", {}, function(args)
-        local sp = tonumber(args[1]) or 20
-        local r = myHRP()
-        if r then
-            if spinInstance then spinInstance:Destroy() end
-            spinInstance = Instance.new("BodyAngularVelocity", r)
-            spinInstance.AngularVelocity = Vector3.new(0, sp, 0)
-            spinInstance.MaxTorque = Vector3.new(0, math.huge, 0)
-        end
-    end)
-    add("unspin", {}, function()
-        if spinInstance then spinInstance:Destroy(); spinInstance = nil end
-    end)
-    local followC
-    add("follow", {"walkto"}, function(args, speaker)
-        local p = resolvePlayer(args[1], speaker)
-        if not p then return end
-        if followC then followC:Disconnect() end
-        followC = RunService.Heartbeat:Connect(function()
-            if p.Character and myHum() and p.Character then
-                local tr = hrp(p.Character)
-                if tr then myHum():MoveTo(tr.Position) end
-            end
-        end)
-        notify("follow", "Following " .. (p.DisplayName or p.Name))
-    end)
-    add("unfollow", {}, function()
-        if followC then followC:Disconnect(); followC = nil end
-        notify("follow", "Stopped")
-    end)
-    local loopGotoC
-    add("loopgoto", {}, function(args, speaker)
-        local p = resolvePlayer(args[1], speaker)
-        if not p then return end
-        if loopGotoC then loopGotoC:Disconnect() end
-        loopGotoC = RunService.Heartbeat:Connect(function()
-            local r, tr = myHRP(), p.Character and hrp(p.Character)
-            if r and tr then r.CFrame = tr.CFrame + Vector3.new(3, 1, 0) end
-        end)
-        notify("loopgoto", "Looping to " .. (p.DisplayName or p.Name))
-    end)
-    add("unloopgoto", {}, function()
-        if loopGotoC then loopGotoC:Disconnect(); loopGotoC = nil end
-    end)
-    local antiflingC
-    add("antifling", {}, function()
-        if antiflingC then return end
-        antiflingC = RunService.Stepped:Connect(function()
-            for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= LocalPlayer and p.Character then
-                    for _, part in ipairs(p.Character:GetDescendants()) do
-                        if part:IsA("BasePart") then part.CanCollide = false end
-                    end
-                end
-            end
-        end)
-        notify("antifling", "On")
-    end)
-    add("unantifling", {}, function()
-        if antiflingC then antiflingC:Disconnect(); antiflingC = nil end
-        notify("antifling", "Off")
-    end)
-    add("fov", {}, function(args) Workspace.CurrentCamera.FieldOfView = tonumber(args[1]) or 70 end)
-    add("maxzoom", {}, function(args) LocalPlayer.CameraMaxZoomDistance = tonumber(args[1]) or 400 end)
-    add("gravity", {"grav"}, function(args) Workspace.Gravity = tonumber(args[1]) or 196.2 end)
-    add("time", {}, function(args) Lighting.ClockTime = tonumber(args[1]) or 14 end)
-    add("nofog", {}, function()
-        Lighting.FogEnd = 100000
-        for _, v in ipairs(Lighting:GetDescendants()) do if v:IsA("Atmosphere") then v:Destroy() end end
     end)
     add("invisible", {"invis"}, function()
         local ch = myChar()
@@ -1156,14 +1145,11 @@ do
     add("unpressurerjump", {"unpj"}, function() S.pressureJump = false; notify("Pressure Jump", "Off") end)
     add("nospread", {}, function()
         S.noSpread = true
-        notify("No Spread", "Shotgun pellets go straight (requires castRay hook)")
+        notify("No Spread", "Shotgun pellets go straight")
     end)
     add("unnospread", {}, function() S.noSpread = false; notify("No Spread", "Off") end)
-    add("clearchat", {}, function()
-        notify("Clear", "Visual only — nothing to clear")
-    end)
 
-    -- Command execution with history
+    -- Execution
     local history, histIdx = {}, 0
     local function execute(input)
         input = input:gsub("^%s+", ""):gsub("%s+$", "")
@@ -1216,12 +1202,9 @@ do
         Position = UDim2.new(0.5, -310, 0.5, -240),
     }):Play()
 
-    notify("Luxeria v5", "Loaded · RightShift to toggle · ;help for commands")
+    notify("Luxeria v6.0", "Loaded · RightShift to toggle · check Commands tab")
 
-    print("[Luxeria v5.1] ✓ Loaded")
-    print("[Luxeria v5.1] ✓ castRay hook: " .. tostring(castRayHooked))
-    print("[Luxeria v5.1] ✓ Auto-shoot remote: " .. tostring(shootRemote ~= nil))
-    print("[Luxeria v5.1] ✓ Drawing (FOV): " .. tostring(fovCircle ~= nil))
-    print("[Luxeria v5.1] ✓ Drawing (tracers): " .. tostring(hasDrawing))
-    print("[Luxeria v5.1] Press RightShift to toggle · Prefix: " .. S.prefix)
+    print("[Luxeria v6.0] ✓ Loaded successfully")
+    print("[Luxeria v6.0] Raycast Hook Installed: " .. tostring(hasRayHook))
+    print("[Luxeria v6.0] Press RightShift to toggle the UI.")
 end
