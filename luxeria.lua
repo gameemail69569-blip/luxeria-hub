@@ -1,8 +1,8 @@
 --[[ ═══════════════════════════════════════════════════════════════
-     LUXERIA HUB v6.0 — Fully Fixed & Expanded
-     Silent Aim · No-Spread · Pressure Jump · View · Commands Tab
+     LUXERIA HUB v6.1 — Bug Fixes & Stability
+     Fixed ESP rendering · Memory leaks · Notification scope · Fullbright
      ═══════════════════════════════════════════════════════════════ ]]
-print("[Luxeria v6.0] Booting...")
+print("[Luxeria v6.1] Booting...")
 
 if _G.LuxeriaGUI then pcall(function() _G.LuxeriaGUI:Destroy() end) end
 
@@ -41,7 +41,10 @@ do
     
     local Conn = {}
     local function C(c) table.insert(Conn, c) return c end
-    
+    local noclipC = nil
+    local flyC, flyBV, flyBG = nil, nil, nil
+    local hasRayHook = false
+
     -- ═══════════ HELPERS ═══════════
     local function hrp(ch) return ch and ch:FindFirstChild("HumanoidRootPart") end
     local function hum(ch) return ch and ch:FindFirstChildOfClass("Humanoid") end
@@ -59,16 +62,53 @@ do
         return Workspace:Raycast(tH.Position, lH.Position - tH.Position, params) == nil
     end
 
-    local function canTarget(p)
-        if p == LocalPlayer or not p.Character then return false end
-        local h = hum(p.Character)
-        if not h or h.Health <= 0 then return false end
-        if p.Character:FindFirstChildOfClass("ForceField") then return false end
-        if S.visibleCheck and not isVisible(p) then return false end
-        return true
+    -- ═══════════ UI BASE & NOTIFICATIONS ═══════════
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "LuxeriaGUI"
+    gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = true
+    pcall(function() gui.Parent = CoreGui end)
+    if not gui.Parent then gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+    _G.LuxeriaGUI = gui
+
+    local function notify(title, msg)
+        local n = Instance.new("Frame", gui)
+        n.Size = UDim2.new(0, 280, 0, 60)
+        n.Position = UDim2.new(1, 10, 1, -80)
+        n.BackgroundColor3 = T.Panel
+        n.BorderSizePixel = 0
+        Instance.new("UICorner", n).CornerRadius = UDim.new(0, 8)
+        local st = Instance.new("UIStroke", n)
+        st.Color = T.Accent
+        st.Thickness = 1.5
+        local tl = Instance.new("TextLabel", n)
+        tl.Size = UDim2.new(1, -20, 0, 20)
+        tl.Position = UDim2.new(0, 10, 0, 6)
+        tl.BackgroundTransparency = 1
+        tl.Text = title
+        tl.Font = Enum.Font.GothamBold
+        tl.TextSize = 12
+        tl.TextColor3 = T.Accent
+        tl.TextXAlignment = Enum.TextXAlignment.Left
+        local ml = Instance.new("TextLabel", n)
+        ml.Size = UDim2.new(1, -20, 0, 28)
+        ml.Position = UDim2.new(0, 10, 0, 26)
+        ml.BackgroundTransparency = 1
+        ml.Text = msg
+        ml.Font = Enum.Font.GothamMedium
+        ml.TextSize = 11
+        ml.TextColor3 = T.Text
+        ml.TextXAlignment = Enum.TextXAlignment.Left
+        ml.TextWrapped = true
+        TweenService:Create(n, TweenInfo.new(0.3), { Position = UDim2.new(1, -290, 1, -80) }):Play()
+        task.delay(3, function()
+            TweenService:Create(n, TweenInfo.new(0.3), { Position = UDim2.new(1, 10, 1, -80) }):Play()
+            task.wait(0.35)
+            if n then n:Destroy() end
+        end)
     end
 
-    -- ═══════════ PRESSURE JUMP (FIXED) ═══════════
+    -- ═══════════ PRESSURE JUMP ═══════════
     local pjLast = 0
     local function pressureJumpStep()
         local now = tick()
@@ -103,7 +143,7 @@ do
         end
     end))
 
-    -- ═══════════ SILENT AIM + NO-SPREAD (FIXED) ═══════════
+    -- ═══════════ SILENT AIM + NO-SPREAD ═══════════
     local function getTarget(fov)
         fov = fov or math.huge
         local cam = Workspace.CurrentCamera
@@ -113,18 +153,23 @@ do
         local bestP, bestPart, bestPos, bestCursor, bestCenter = nil, nil, nil, fov, math.huge
         
         for _, p in ipairs(Players:GetPlayers()) do
-            if canTarget(p) then
-                local head = p.Character:FindFirstChild("Head")
-                if head then
-                    local sp, on = cam:WorldToViewportPoint(head.Position)
-                    if on and sp.Z > 0 then
-                        local sv = Vector2.new(sp.X, sp.Y)
-                        local cd, ctd = (sv - mousePos).Magnitude, (sv - vC).Magnitude
-                        if ctd <= fov then
-                            if S.cursorPriority and cd < 60 and cd < bestCursor then
-                                bestCursor, bestP, bestPart, bestPos = cd, p, head, head.Position
-                            elseif ctd < bestCenter then
-                                bestCenter, bestP, bestPart, bestPos = ctd, p, head, head.Position
+            if p ~= LocalPlayer and p.Character then
+                local h = hum(p.Character)
+                if h and h.Health > 0 and not p.Character:FindFirstChildOfClass("ForceField") then
+                    if not S.visibleCheck or isVisible(p) then
+                        local head = p.Character:FindFirstChild("Head")
+                        if head then
+                            local sp, on = cam:WorldToViewportPoint(head.Position)
+                            if on and sp.Z > 0 then
+                                local sv = Vector2.new(sp.X, sp.Y)
+                                local cd, ctd = (sv - mousePos).Magnitude, (sv - vC).Magnitude
+                                if ctd <= fov then
+                                    if S.cursorPriority and cd < 60 and cd < bestCursor then
+                                        bestCursor, bestP, bestPart, bestPos = cd, p, head, head.Position
+                                    elseif ctd < bestCenter then
+                                        bestCenter, bestP, bestPart, bestPos = ctd, p, head, head.Position
+                                    end
+                                end
                             end
                         end
                     end
@@ -134,19 +179,16 @@ do
         return bestP, bestPart, bestPos
     end
 
-    local hasRayHook = false
     pcall(function()
         if not filtergc or not hookfunction then return end
         local cr = filtergc("function", { Name = "castRay" }, true)
         if not cr then return end
         local orig = cr
         hookfunction(cr, function(origin, direction, ignore)
-            -- Silent Aim
             if S.silentAim and math.random(1, 100) <= S.hitChance then
                 local _, part, pos = getTarget(S.fovSize)
                 if part and pos then return part, pos end
             end
-            -- No Spread (forces the ray directly forward)
             if S.noSpread and direction and typeof(direction) == "Vector3" then
                 local cam = Workspace.CurrentCamera
                 local range = direction.Magnitude
@@ -156,7 +198,7 @@ do
             return orig(origin, direction, ignore)
         end)
         hasRayHook = true
-        print("[Luxeria v6.0] ✓ Raycast Hook Installed (Silent Aim/No-Spread)")
+        print("[Luxeria v6.1] ✓ Raycast Hook Installed")
     end)
 
     -- ═══════════ AUTO SHOOT ═══════════
@@ -198,7 +240,7 @@ do
         fovCircle.Visible = S.showFov and S.silentAim
     end))
 
-    -- ═══════════ VIEW (FIXED) ═══════════
+    -- ═══════════ VIEW ═══════════
     local viewing = nil
     local function viewPlayer(p)
         if not p or not p.Character then return false end
@@ -215,172 +257,156 @@ do
     end
     C(Players.PlayerRemoving:Connect(function(p) if viewing == p then unview() end end))
 
-    -- ═══════════ ESP ═══════════
+    -- ═══════════ REBUILT ESP SYSTEM (FIXED) ═══════════
     local espFolder = Instance.new("Folder")
     espFolder.Name = "LuxeriaESP"
     pcall(function() espFolder.Parent = CoreGui end)
     if not espFolder.Parent then espFolder.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+    
     local tracers = {}
     local hasDrawing = pcall(function() Drawing.new("Line") end)
 
-    local function buildESP(p)
-        if p == LocalPlayer or not p.Character then return end
-        local old = espFolder:FindFirstChild("ESP_" .. p.Name)
-        if old then old:Destroy() end
-
-        local bill = Instance.new("BillboardGui")
-        bill.Name = "ESP_" .. p.Name
-        bill.Size = UDim2.new(0, 240, 0, 100)
-        bill.StudsOffset = Vector3.new(0, 3, 0)
-        bill.AlwaysOnTop = true
-        bill.Adornee = p.Character
-        bill.Parent = espFolder
-
-        local nameLbl = Instance.new("TextLabel", bill)
-        nameLbl.Size = UDim2.new(1, 0, 0, 20)
-        nameLbl.BackgroundTransparency = 1
-        nameLbl.TextSize = 13
-        nameLbl.Font = Enum.Font.GothamBold
-        nameLbl.TextColor3 = Color3.new(1, 1, 1)
-        nameLbl.TextStrokeTransparency = 0.3
-        nameLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
-        nameLbl.Text = p.DisplayName or p.Name
-
-        local hpBG = Instance.new("Frame", bill)
-        hpBG.Size = UDim2.new(0.85, 0, 0, 6)
-        hpBG.Position = UDim2.new(0.075, 0, 0, 22)
-        hpBG.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-        hpBG.BorderSizePixel = 0
-        Instance.new("UICorner", hpBG).CornerRadius = UDim.new(1, 0)
-
-        local hpFill = Instance.new("Frame", hpBG)
-        hpFill.Size = UDim2.new(1, 0, 1, 0)
-        hpFill.BackgroundColor3 = T.Success
-        hpFill.BorderSizePixel = 0
-        Instance.new("UICorner", hpFill).CornerRadius = UDim.new(1, 0)
-
-        local hpTxt = Instance.new("TextLabel", bill)
-        hpTxt.Size = UDim2.new(1, 0, 0, 12)
-        hpTxt.Position = UDim2.new(0, 0, 0, 30)
-        hpTxt.BackgroundTransparency = 1
-        hpTxt.TextSize, hpTxt.Font = 10, Enum.Font.GothamMedium
-        hpTxt.TextColor3 = T.TextDim
-        hpTxt.TextStrokeTransparency = 0.5
-
-        local distTxt = Instance.new("TextLabel", bill)
-        distTxt.Size = UDim2.new(1, 0, 0, 12)
-        distTxt.Position = UDim2.new(0, 0, 0, 44)
-        distTxt.BackgroundTransparency = 1
-        distTxt.TextSize, distTxt.Font = 10, Enum.Font.GothamBold
-        distTxt.TextColor3 = T.Accent
-        distTxt.TextStrokeTransparency = 0.5
-
-        local toolTxt = Instance.new("TextLabel", bill)
-        toolTxt.Size = UDim2.new(1, 0, 0, 12)
-        toolTxt.Position = UDim2.new(0, 0, 0, 58)
-        toolTxt.BackgroundTransparency = 1
-        toolTxt.TextSize, toolTxt.Font = 10, Enum.Font.GothamMedium
-        toolTxt.TextColor3 = T.Warning
-        toolTxt.TextStrokeTransparency = 0.5
-
-        local track
-        track = RunService.Heartbeat:Connect(function()
-            if not S.espEnabled or not p.Character or not p.Character.Parent then
-                bill:Destroy()
-                track:Disconnect()
-                if tracers[p.Name] then tracers[p.Name].Visible = false end
-                return
-            end
-            local h = hum(p.Character)
-            if h then
-                local max = math.max(h.MaxHealth, 1)
-                local pct = math.clamp(h.Health / max, 0, 1)
-                hpFill.Size = UDim2.new(pct, 0, 1, 0)
-                hpFill.BackgroundColor3 = pct > 0.5 and T.Success or (pct > 0.25 and T.Warning or T.Danger)
-                hpTxt.Text = string.format("%d / %d HP", math.floor(h.Health), math.floor(max))
-                hpBG.Visible = S.espHealth
-                hpTxt.Visible = S.espHealth
-            end
-            local myR, theirR = myHRP(), hrp(p.Character)
-            if myR and theirR then
-                distTxt.Text = string.format("%d studs", math.floor((myR.Position - theirR.Position).Magnitude))
-                distTxt.Visible = S.espDistance
-            end
-            local t = p.Character:FindFirstChildOfClass("Tool")
-            toolTxt.Text = t and t.Name or ""
-            toolTxt.Visible = S.espTool and t ~= nil
-            nameLbl.Visible = S.espName
-            nameLbl.Text = p.DisplayName or p.Name
-
-            if S.espTracer and hasDrawing and theirR then
-                if not tracers[p.Name] then
-                    local ok, line = pcall(function() return Drawing.new("Line") end)
-                    if ok and line then
-                        line.Thickness = 1
-                        line.Transparency = 0.7
-                        line.Color = T.Accent
-                        tracers[p.Name] = line
-                    end
-                end
-                local line = tracers[p.Name]
-                if line then
-                    local cam = Workspace.CurrentCamera
-                    local sp, on = cam:WorldToViewportPoint(theirR.Position)
-                    if on and sp.Z > 0 then
-                        line.From = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y)
-                        line.To = Vector2.new(sp.X, sp.Y)
-                        line.Visible = true
-                    else
-                        line.Visible = false
-                    end
-                end
-            elseif tracers[p.Name] then
-                tracers[p.Name].Visible = false
-            end
-        end)
-    end
-
-    local function clearESP()
-        for _, c in ipairs(espFolder:GetChildren()) do c:Destroy() end
-        for _, line in pairs(tracers) do line.Visible = false end
-    end
-    local function refreshESP()
-        clearESP()
-        if not S.espEnabled then return end
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= LocalPlayer and canTarget(p) then buildESP(p) end
+    -- Unified ESP Loop
+    C(RunService.Heartbeat:Connect(function()
+        if not S.espEnabled then
+            for _, c in ipairs(espFolder:GetChildren()) do c:Destroy() end
+            for _, line in pairs(tracers) do line.Visible = false end
+            return
         end
-    end
 
-    C(Players.PlayerAdded:Connect(function(p)
-        C(p.CharacterAdded:Connect(function()
-            task.wait(0.5)
-            if S.espEnabled and canTarget(p) then buildESP(p) end
-        end))
-        task.wait(0.5)
-        if S.espEnabled and canTarget(p) then buildESP(p) end
-    end))
-    C(Players.PlayerRemoving:Connect(function(p)
-        local esp = espFolder:FindFirstChild("ESP_" .. p.Name)
-        if esp then esp:Destroy() end
-        if tracers[p.Name] then
-            pcall(function() tracers[p.Name]:Remove() end)
-            tracers[p.Name] = nil
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character and p.Character.Parent then
+                local h = hum(p.Character)
+                if h and h.Health > 0 then
+                    local espName = "ESP_" .. p.Name
+                    local bill = espFolder:FindFirstChild(espName)
+                    
+                    -- Create if it doesn't exist
+                    if not bill then
+                        bill = Instance.new("BillboardGui")
+                        bill.Name = espName
+                        bill.Size = UDim2.new(0, 240, 0, 100)
+                        bill.StudsOffset = Vector3.new(0, 3, 0)
+                        bill.AlwaysOnTop = true
+                        bill.Adornee = p.Character
+                        bill.Parent = espFolder
+
+                        local nameLbl = Instance.new("TextLabel", bill)
+                        nameLbl.Name = "NameLbl"
+                        nameLbl.Size = UDim2.new(1, 0, 0, 20)
+                        nameLbl.BackgroundTransparency = 1
+                        nameLbl.TextSize = 13
+                        nameLbl.Font = Enum.Font.GothamBold
+                        nameLbl.TextColor3 = Color3.new(1, 1, 1)
+                        nameLbl.TextStrokeTransparency = 0.3
+                        nameLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+
+                        local hpBG = Instance.new("Frame", bill)
+                        hpBG.Name = "HPBG"
+                        hpBG.Size = UDim2.new(0.85, 0, 0, 6)
+                        hpBG.Position = UDim2.new(0.075, 0, 0, 22)
+                        hpBG.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+                        hpBG.BorderSizePixel = 0
+                        Instance.new("UICorner", hpBG).CornerRadius = UDim.new(1, 0)
+
+                        local hpFill = Instance.new("Frame", hpBG)
+                        hpFill.Name = "HPFill"
+                        hpFill.Size = UDim2.new(1, 0, 1, 0)
+                        hpFill.BackgroundColor3 = T.Success
+                        hpFill.BorderSizePixel = 0
+                        Instance.new("UICorner", hpFill).CornerRadius = UDim.new(1, 0)
+
+                        local hpTxt = Instance.new("TextLabel", bill)
+                        hpTxt.Name = "HPTxt"
+                        hpTxt.Size = UDim2.new(1, 0, 0, 12)
+                        hpTxt.Position = UDim2.new(0, 0, 0, 30)
+                        hpTxt.BackgroundTransparency = 1
+                        hpTxt.TextSize, hpTxt.Font = 10, Enum.Font.GothamMedium
+                        hpTxt.TextColor3 = T.TextDim
+                        hpTxt.TextStrokeTransparency = 0.5
+
+                        local distTxt = Instance.new("TextLabel", bill)
+                        distTxt.Name = "DistTxt"
+                        distTxt.Size = UDim2.new(1, 0, 0, 12)
+                        distTxt.Position = UDim2.new(0, 0, 0, 44)
+                        distTxt.BackgroundTransparency = 1
+                        distTxt.TextSize, distTxt.Font = 10, Enum.Font.GothamBold
+                        distTxt.TextColor3 = T.Accent
+                        distTxt.TextStrokeTransparency = 0.5
+
+                        local toolTxt = Instance.new("TextLabel", bill)
+                        toolTxt.Name = "ToolTxt"
+                        toolTxt.Size = UDim2.new(1, 0, 0, 12)
+                        toolTxt.Position = UDim2.new(0, 0, 0, 58)
+                        toolTxt.BackgroundTransparency = 1
+                        toolTxt.TextSize, toolTxt.Font = 10, Enum.Font.GothamMedium
+                        toolTxt.TextColor3 = T.Warning
+                        toolTxt.TextStrokeTransparency = 0.5
+                    end
+                    
+                    -- Update Adornee (in case character respawned)
+                    if bill.Adornee ~= p.Character then
+                        bill.Adornee = p.Character
+                    end
+
+                    -- Update Data
+                    local max = math.max(h.MaxHealth, 1)
+                    local pct = math.clamp(h.Health / max, 0, 1)
+                    
+                    bill.HPBG.HPFill.Size = UDim2.new(pct, 0, 1, 0)
+                    bill.HPBG.HPFill.BackgroundColor3 = pct > 0.5 and T.Success or (pct > 0.25 and T.Warning or T.Danger)
+                    bill.HPTxt.Text = string.format("%d / %d HP", math.floor(h.Health), math.floor(max))
+                    bill.HPBG.Visible = S.espHealth
+                    bill.HPTxt.Visible = S.espHealth
+                    
+                    local myR, theirR = myHRP(), hrp(p.Character)
+                    if myR and theirR then
+                        bill.DistTxt.Text = string.format("%d studs", math.floor((myR.Position - theirR.Position).Magnitude))
+                        bill.DistTxt.Visible = S.espDistance
+                    end
+                    
+                    local t = p.Character:FindFirstChildOfClass("Tool")
+                    bill.ToolTxt.Text = t and t.Name or ""
+                    bill.ToolTxt.Visible = S.espTool and t ~= nil
+                    bill.NameLbl.Visible = S.espName
+                    bill.NameLbl.Text = p.DisplayName or p.Name
+
+                    -- Tracer Logic
+                    if S.espTracer and hasDrawing and theirR then
+                        if not tracers[p.Name] then
+                            local ok, line = pcall(function() return Drawing.new("Line") end)
+                            if ok and line then
+                                line.Thickness = 1
+                                line.Transparency = 0.7
+                                line.Color = T.Accent
+                                tracers[p.Name] = line
+                            end
+                        end
+                        local line = tracers[p.Name]
+                        if line then
+                            local cam = Workspace.CurrentCamera
+                            local sp, on = cam:WorldToViewportPoint(theirR.Position)
+                            if on and sp.Z > 0 then
+                                line.From = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y)
+                                line.To = Vector2.new(sp.X, sp.Y)
+                                line.Visible = true
+                            else
+                                line.Visible = false
+                            end
+                        end
+                    elseif tracers[p.Name] then
+                        tracers[p.Name].Visible = false
+                    end
+
+                end
+            end
         end
     end))
 
     -- ═══════════ WAYPOINTS ═══════════
     local waypoints = {}
 
-    -- ═══════════ UI CREATION ═══════════
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "LuxeriaGUI"
-    gui.ResetOnSpawn = false
-    gui.IgnoreGuiInset = true
-    pcall(function() gui.Parent = CoreGui end)
-    if not gui.Parent then gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
-    _G.LuxeriaGUI = gui
-
+    -- ═══════════ MAIN UI CREATION ═══════════
     local main = Instance.new("Frame", gui)
     main.Size = UDim2.new(0, 620, 0, 480)
     main.Position = UDim2.new(0.5, -310, 0.5, -240)
@@ -403,7 +429,7 @@ do
     titleLbl.Size = UDim2.new(1, -60, 1, 0)
     titleLbl.Position = UDim2.new(0, 16, 0, 0)
     titleLbl.BackgroundTransparency = 1
-    titleLbl.Text = "LUXERIA HUB  ·  v6.0"
+    titleLbl.Text = "LUXERIA HUB  ·  v6.1"
     titleLbl.Font = Enum.Font.GothamBold
     titleLbl.TextSize = 14
     titleLbl.TextColor3 = T.Text
@@ -574,7 +600,6 @@ do
         end
         sw.MouseButton1Click:Connect(function() set(not state); cb(state) end)
         
-        -- Save setter in a table so commands can update the UI
         if not _G.LuxeriaToggles then _G.LuxeriaToggles = {} end
         _G.LuxeriaToggles[text] = set
         return set
@@ -624,19 +649,19 @@ do
             val.Text = tostring(v) .. suf
             cb(v)
         end
-        track.InputBegan:Connect(function(i)
+        C(track.InputBegan:Connect(function(i)
             if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
                 dragging = true; main.Draggable = false; update(i)
             end
-        end)
-        UIS.InputChanged:Connect(function(i)
+        end))
+        C(UIS.InputChanged:Connect(function(i)
             if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then update(i) end
-        end)
-        UIS.InputEnded:Connect(function(i)
+        end))
+        C(UIS.InputEnded:Connect(function(i)
             if (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) and dragging then
                 dragging = false; main.Draggable = true
             end
-        end)
+        end))
     end
 
     local function button(p, text, cb, ord)
@@ -679,7 +704,7 @@ do
 
     -- ─── ESP Tab ───
     header(espTab, "ESP Options", 1)
-    toggle(espTab, "Enable ESP", false, function(v) S.espEnabled = v; refreshESP() end, 2)
+    toggle(espTab, "Enable ESP", false, function(v) S.espEnabled = v end, 2)
     toggle(espTab, "Show Display Name", true, function(v) S.espName = v end, 3)
     toggle(espTab, "Show Health Bar", true, function(v) S.espHealth = v end, 4)
     toggle(espTab, "Show Distance", true, function(v) S.espDistance = v end, 5)
@@ -693,8 +718,8 @@ do
     header(moveTab, "Noclip", 4)
     toggle(moveTab, "Noclip", false, function(v)
         if v then
-            if not _G.LuxeriaNoclip then
-                _G.LuxeriaNoclip = RunService.Stepped:Connect(function()
+            if not noclipC then
+                noclipC = RunService.Stepped:Connect(function()
                     local ch = myChar()
                     if ch then
                         for _, p in ipairs(ch:GetDescendants()) do
@@ -703,7 +728,7 @@ do
                     end
                 end)
             end
-        elseif _G.LuxeriaNoclip then _G.LuxeriaNoclip:Disconnect(); _G.LuxeriaNoclip = nil end
+        elseif noclipC then noclipC:Disconnect(); noclipC = nil end
     end, 5)
     header(moveTab, "Speed / Jump", 6)
     slider(moveTab, "WalkSpeed", 16, 250, 16, " spd", function(v) local h = myHum(); if h then h.WalkSpeed = v end end, 7)
@@ -851,6 +876,12 @@ do
     end
 
     -- ─── Utility Tab ───
+    local originalLighting = {
+        Brightness = Lighting.Brightness,
+        ClockTime = Lighting.ClockTime,
+        FogEnd = Lighting.FogEnd,
+        OutdoorAmbient = Lighting.OutdoorAmbient
+    }
     header(utilTab, "Environment", 1)
     toggle(utilTab, "Fullbright", false, function(v)
         if v then
@@ -859,10 +890,10 @@ do
             Lighting.FogEnd = 100000
             Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
         else
-            Lighting.Brightness = 1
-            Lighting.ClockTime = 14
-            Lighting.FogEnd = 1000
-            Lighting.OutdoorAmbient = Color3.fromRGB(70, 70, 70)
+            Lighting.Brightness = originalLighting.Brightness
+            Lighting.ClockTime = originalLighting.ClockTime
+            Lighting.FogEnd = originalLighting.FogEnd
+            Lighting.OutdoorAmbient = originalLighting.OutdoorAmbient
         end
     end, 2)
     button(utilTab, "God Mode  (;god)", function()
@@ -873,6 +904,7 @@ do
     button(utilTab, "Unload Script", function()
         for _, c in ipairs(Conn) do pcall(function() c:Disconnect() end) end
         if fovCircle then pcall(function() fovCircle:Remove() end) end
+        if espFolder then espFolder:Destroy() end
         gui:Destroy()
         _G.LuxeriaGUI = nil
     end, 4)
@@ -882,49 +914,11 @@ do
     tabs["Aimbot"].btn.TextColor3 = Color3.new(1, 1, 1)
     tabs["Aimbot"].scroll.Visible = true
 
-    -- ═══════════ NOTIFICATIONS ═══════════
-    local function notify(title, msg)
-        local n = Instance.new("Frame", gui)
-        n.Size = UDim2.new(0, 280, 0, 60)
-        n.Position = UDim2.new(1, 10, 1, -80)
-        n.BackgroundColor3 = T.Panel
-        n.BorderSizePixel = 0
-        Instance.new("UICorner", n).CornerRadius = UDim.new(0, 8)
-        local st = Instance.new("UIStroke", n)
-        st.Color = T.Accent
-        st.Thickness = 1.5
-        local tl = Instance.new("TextLabel", n)
-        tl.Size = UDim2.new(1, -20, 0, 20)
-        tl.Position = UDim2.new(0, 10, 0, 6)
-        tl.BackgroundTransparency = 1
-        tl.Text = title
-        tl.Font = Enum.Font.GothamBold
-        tl.TextSize = 12
-        tl.TextColor3 = T.Accent
-        tl.TextXAlignment = Enum.TextXAlignment.Left
-        local ml = Instance.new("TextLabel", n)
-        ml.Size = UDim2.new(1, -20, 0, 28)
-        ml.Position = UDim2.new(0, 10, 0, 26)
-        ml.BackgroundTransparency = 1
-        ml.Text = msg
-        ml.Font = Enum.Font.GothamMedium
-        ml.TextSize = 11
-        ml.TextColor3 = T.Text
-        ml.TextXAlignment = Enum.TextXAlignment.Left
-        ml.TextWrapped = true
-        TweenService:Create(n, TweenInfo.new(0.3), { Position = UDim2.new(1, -290, 1, -80) }):Play()
-        task.delay(3, function()
-            TweenService:Create(n, TweenInfo.new(0.3), { Position = UDim2.new(1, 10, 1, -80) }):Play()
-            task.wait(0.35)
-            n:Destroy()
-        end)
-    end
-
     -- ═══════════ COMMAND HANDLER ═══════════
     local cmds = {}
-    local function add(name, aliases, func, desc)
-        cmds[name:lower()] = { func = func, desc = desc or "" }
-        for _, a in ipairs(aliases or {}) do cmds[a:lower()] = cmds[name:lower()] end
+    local function add(name, aliases, func)
+        cmds[name:lower()] = func
+        for _, a in ipairs(aliases or {}) do cmds[a:lower()] = func end
     end
 
     local function resolvePlayer(arg, speaker)
@@ -942,10 +936,7 @@ do
     end
 
     -- Register commands
-    add("help", {}, function()
-        notify("Commands", "Check the Commands tab in the UI!")
-    end)
-
+    add("help", {}, function() notify("Commands", "Check the Commands tab in the UI!") end)
     add("goto", {"to"}, function(args, speaker)
         local p = resolvePlayer(args[1], speaker)
         if p and p.Character then
@@ -957,18 +948,8 @@ do
         local r = myHRP()
         if r and args[1] and args[2] and args[3] then r.CFrame = CFrame.new(tonumber(args[1]), tonumber(args[2]), tonumber(args[3])) end
     end)
-    add("tpwalk", {}, function(args)
-        local sp = tonumber(args[1]) or 2
-        local c = RunService.Heartbeat:Connect(function(dt)
-            local ch, h = myChar(), myHum()
-            if ch and h and h.MoveDirection.Magnitude > 0 then ch:TranslateBy(h.MoveDirection * sp * dt * 10) end
-        end)
-        notify("tpwalk", "Speed " .. sp .. " · ;untpwalk to stop")
-        cmds["untpwalk"] = { func = function() c:Disconnect(); notify("tpwalk", "Stopped") end }
-    end)
     add("savepos", {"swp"}, function(args)
-        local r = myHRP()
-        if not r then return end
+        local r = myHRP(); if not r then return end
         local name = args[1] or ("wp_" .. #waypoints + 1)
         waypoints[name] = r.CFrame
         notify("waypoint", "Saved: " .. name)
@@ -976,29 +957,22 @@ do
     add("tp", {"wp", "waypoint", "loadpos"}, function(args)
         local name = args[1]
         if name and waypoints[name] then
-            local r = myHRP()
-            if r then r.CFrame = waypoints[name] end
+            local r = myHRP(); if r then r.CFrame = waypoints[name] end
         end
     end)
     add("lspos", {"listpos", "waypoints"}, function()
-        local t = {}
-        for k in pairs(waypoints) do table.insert(t, k) end
+        local t = {}; for k in pairs(waypoints) do table.insert(t, k) end
         notify("waypoints", #t > 0 and table.concat(t, ", ") or "None saved")
     end)
     add("delpos", {"dwp"}, function(args) if args[1] then waypoints[args[1]] = nil end end)
     add("btools", {}, function()
-        local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
-        if not bp then return end
-        for i = 1, 4 do
-            local t = Instance.new("HopperBin")
-            t.BinType = i
-            t.Parent = bp
-        end
+        local bp = LocalPlayer:FindFirstChildOfClass("Backpack"); if not bp then return end
+        for i = 1, 4 do local t = Instance.new("HopperBin"); t.BinType = i; t.Parent = bp end
         notify("btools", "Added (client)")
     end)
     add("clip", {"noclip"}, function()
-        if _G.LuxeriaNoclip then return end
-        _G.LuxeriaNoclip = RunService.Stepped:Connect(function()
+        if noclipC then return end
+        noclipC = RunService.Stepped:Connect(function()
             local ch = myChar()
             if ch then for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end end
         end)
@@ -1006,29 +980,23 @@ do
         notify("noclip", "On")
     end)
     add("unnoclip", {"clipoff"}, function()
-        if _G.LuxeriaNoclip then _G.LuxeriaNoclip:Disconnect(); _G.LuxeriaNoclip = nil end
+        if noclipC then noclipC:Disconnect(); noclipC = nil end
         if _G.LuxeriaToggles["Noclip"] then _G.LuxeriaToggles["Noclip"](false) end
         notify("noclip", "Off")
     end)
-
-    local flyC, flyBV, flyBG
     add("fly", {}, function(args)
         if flyC then flyC:Disconnect() end
         if flyBV then flyBV:Destroy() end
         if flyBG then flyBG:Destroy() end
         local sp = tonumber(args[1]) or 50
-        local h, r = myHum(), myHRP()
-        if not h or not r then return end
+        local h, r = myHum(), myHRP(); if not h or not r then return end
         h.PlatformStand = true
         flyBG = Instance.new("BodyGyro", r); flyBG.P = 90000; flyBG.maxTorque = Vector3.new(9e9,9e9,9e9); flyBG.cframe = r.CFrame
         flyBV = Instance.new("BodyVelocity", r); flyBV.maxForce = Vector3.new(9e9,9e9,9e9); flyBV.velocity = Vector3.zero
         local cam = Workspace.CurrentCamera
         flyC = RunService.RenderStepped:Connect(function()
             if not h or not h.Parent or h.Health <= 0 then
-                if flyC then flyC:Disconnect() end
-                if flyBV then flyBV:Destroy() end
-                if flyBG then flyBG:Destroy() end
-                return
+                if flyC then flyC:Disconnect() end; if flyBV then flyBV:Destroy() end; if flyBG then flyBG:Destroy() end; return
             end
             h.PlatformStand = true
             local f = (UIS:IsKeyDown(Enum.KeyCode.W) and 1) or 0
@@ -1037,117 +1005,44 @@ do
             local rr = (UIS:IsKeyDown(Enum.KeyCode.D) and 1) or 0
             local u = (UIS:IsKeyDown(Enum.KeyCode.Space) and 1) or 0
             local d = (UIS:IsKeyDown(Enum.KeyCode.LeftShift) and -1) or 0
-            local dir = Vector3.new(l+rr, u+d, f+b)
-            if dir.Magnitude > 0 then dir = dir.Unit end
+            local dir = Vector3.new(l+rr, u+d, f+b); if dir.Magnitude > 0 then dir = dir.Unit end
             flyBG.cframe = cam.CFrame
             flyBV.velocity = (cam.CFrame.RightVector * dir.X * sp) + (Vector3.new(0,1,0) * dir.Y * sp) + (cam.CFrame.LookVector * dir.Z * sp)
         end)
         notify("fly", "Speed " .. sp)
     end)
     add("unfly", {"nofly"}, function()
-        if flyC then flyC:Disconnect() end
-        if flyBV then flyBV:Destroy() end
-        if flyBG then flyBG:Destroy() end
+        if flyC then flyC:Disconnect() end; if flyBV then flyBV:Destroy() end; if flyBG then flyBG:Destroy() end
         local h = myHum(); if h then h.PlatformStand = false end
         notify("fly", "Off")
     end)
-
     add("speed", {"ws"}, function(args) local h = myHum(); if h then h.WalkSpeed = tonumber(args[1]) or 16 end end)
-    add("jump", {"jpower"}, function(args)
-        local h = myHum()
-        if h then local v = tonumber(args[1]) or 50; if h.UseJumpPower then h.JumpPower = v else h.JumpHeight = v end end
-    end)
-    add("esp", {}, function() S.espEnabled = true; refreshESP(); notify("esp", "On") end)
-    add("unesp", {"noesp"}, function() S.espEnabled = false; refreshESP(); notify("esp", "Off") end)
+    add("jump", {"jpower"}, function(args) local h = myHum(); if h then local v = tonumber(args[1]) or 50; if h.UseJumpPower then h.JumpPower = v else h.JumpHeight = v end end end)
+    add("esp", {}, function() S.espEnabled = true; if _G.LuxeriaToggles["Enable ESP"] then _G.LuxeriaToggles["Enable ESP"](true) end; notify("esp", "On") end)
+    add("unesp", {"noesp"}, function() S.espEnabled = false; if _G.LuxeriaToggles["Enable ESP"] then _G.LuxeriaToggles["Enable ESP"](false) end; notify("esp", "Off") end)
     add("fullbright", {"fb"}, function()
-        Lighting.Brightness = 2; Lighting.ClockTime = 14; Lighting.FogEnd = 100000
-        Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
-        notify("fullbright", "On")
+        Lighting.Brightness = 2; Lighting.ClockTime = 14; Lighting.FogEnd = 100000; Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
+        if _G.LuxeriaToggles["Fullbright"] then _G.LuxeriaToggles["Fullbright"](true) end; notify("fullbright", "On")
     end)
     add("unfullbright", {"unfb"}, function()
-        Lighting.Brightness = 1; Lighting.ClockTime = 14; Lighting.FogEnd = 1000
-        notify("fullbright", "Off")
+        Lighting.Brightness = originalLighting.Brightness; Lighting.ClockTime = originalLighting.ClockTime; Lighting.FogEnd = originalLighting.FogEnd; Lighting.OutdoorAmbient = originalLighting.OutdoorAmbient
+        if _G.LuxeriaToggles["Fullbright"] then _G.LuxeriaToggles["Fullbright"](false) end; notify("fullbright", "Off")
     end)
-    add("god", {}, function()
-        local h = myHum()
-        if h then h.MaxHealth = math.huge; h.Health = math.huge end
-        notify("god", "On")
-    end)
-    add("heal", {}, function()
-        local h = myHum()
-        if h then h.Health = h.MaxHealth end
-    end)
-    add("respawn", {}, function()
-        local ch = myChar()
-        local h = ch and hum(ch)
-        if h then h:ChangeState(Enum.HumanoidStateType.Dead) end
-    end)
-    add("freeze", {"fr"}, function(args, speaker)
-        local p = resolvePlayer(args[1], speaker)
-        if p and p.Character then
-            for _, part in ipairs(p.Character:GetDescendants()) do
-                if part:IsA("BasePart") and not part.Anchored then part.Anchored = true end
-            end
-        end
-    end)
-    add("thaw", {"unfreeze"}, function(args, speaker)
-        local p = resolvePlayer(args[1], speaker)
-        if p and p.Character then
-            for _, part in ipairs(p.Character:GetDescendants()) do
-                if part:IsA("BasePart") then part.Anchored = false end
-            end
-        end
-    end)
-    add("view", {"spectate"}, function(args, speaker)
-        local p = resolvePlayer(args[1], speaker)
-        if p and viewPlayer(p) then notify("view", "Viewing " .. (p.DisplayName or p.Name)) end
-    end)
+    add("god", {}, function() local h = myHum(); if h then h.MaxHealth = math.huge; h.Health = math.huge end; notify("god", "On") end)
+    add("heal", {}, function() local h = myHum(); if h then h.Health = h.MaxHealth end end)
+    add("respawn", {}, function() local ch = myChar(); local h = ch and hum(ch); if h then h:ChangeState(Enum.HumanoidStateType.Dead) end end)
+    add("freeze", {"fr"}, function(args, speaker) local p = resolvePlayer(args[1], speaker); if p and p.Character then for _, part in ipairs(p.Character:GetDescendants()) do if part:IsA("BasePart") and not part.Anchored then part.Anchored = true end end end end)
+    add("thaw", {"unfreeze"}, function(args, speaker) local p = resolvePlayer(args[1], speaker); if p and p.Character then for _, part in ipairs(p.Character:GetDescendants()) do if part:IsA("BasePart") then part.Anchored = false end end end end)
+    add("view", {"spectate"}, function(args, speaker) local p = resolvePlayer(args[1], speaker); if p and viewPlayer(p) then notify("view", "Viewing " .. (p.DisplayName or p.Name)) end end)
     add("unview", {"unspectate"}, function() unview(); notify("view", "Stopped") end)
-    add("hitbox", {}, function(args, speaker)
-        local p = resolvePlayer(args[1], speaker)
-        local size = tonumber(args[2]) or 10
-        if p and p.Character then
-            local r = hrp(p.Character)
-            if r then
-                r.Size = Vector3.new(size, size, size)
-                r.Transparency = 0.5
-                r.CanCollide = false
-            end
-        end
-    end)
-    add("headsize", {}, function(args, speaker)
-        local p = resolvePlayer(args[1], speaker)
-        local size = tonumber(args[2]) or 5
-        if p and p.Character then
-            local hd = p.Character:FindFirstChild("Head")
-            if hd then hd.Size = Vector3.new(size, size, size) end
-        end
-    end)
-    add("invisible", {"invis"}, function()
-        local ch = myChar()
-        if not ch then return end
-        for _, p in ipairs(ch:GetDescendants()) do
-            if p:IsA("BasePart") then p.Transparency = 1 end
-            if p:IsA("Decal") then p.Transparency = 1 end
-        end
-    end)
-    add("visible", {"uninvis"}, function()
-        local ch = myChar()
-        if not ch then return end
-        for _, p in ipairs(ch:GetDescendants()) do
-            if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then p.Transparency = 0 end
-        end
-    end)
-    add("pressurerjump", {"pjump", "pj"}, function()
-        S.pressureJump = true
-        notify("Pressure Jump", "Hold P under a low ceiling")
-    end)
-    add("unpressurerjump", {"unpj"}, function() S.pressureJump = false; notify("Pressure Jump", "Off") end)
-    add("nospread", {}, function()
-        S.noSpread = true
-        notify("No Spread", "Shotgun pellets go straight")
-    end)
-    add("unnospread", {}, function() S.noSpread = false; notify("No Spread", "Off") end)
+    add("hitbox", {}, function(args, speaker) local p = resolvePlayer(args[1], speaker); local size = tonumber(args[2]) or 10; if p and p.Character then local r = hrp(p.Character); if r then r.Size = Vector3.new(size, size, size); r.Transparency = 0.5; r.CanCollide = false end end end)
+    add("headsize", {}, function(args, speaker) local p = resolvePlayer(args[1], speaker); local size = tonumber(args[2]) or 5; if p and p.Character then local hd = p.Character:FindFirstChild("Head"); if hd then hd.Size = Vector3.new(size, size, size) end end end)
+    add("invisible", {"invis"}, function() local ch = myChar(); if not ch then return end; for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") then p.Transparency = 1 end; if p:IsA("Decal") then p.Transparency = 1 end end end)
+    add("visible", {"uninvis"}, function() local ch = myChar(); if not ch then return end; for _, p in ipairs(ch:GetDescendants()) do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then p.Transparency = 0 end end end)
+    add("pressurerjump", {"pjump", "pj"}, function() S.pressureJump = true; if _G.LuxeriaToggles["Pressure Jump (hold P)"] then _G.LuxeriaToggles["Pressure Jump (hold P)"](true) end; notify("Pressure Jump", "Hold P under a low ceiling") end)
+    add("unpressurerjump", {"unpj"}, function() S.pressureJump = false; if _G.LuxeriaToggles["Pressure Jump (hold P)"] then _G.LuxeriaToggles["Pressure Jump (hold P)"](false) end; notify("Pressure Jump", "Off") end)
+    add("nospread", {}, function() S.noSpread = true; if _G.LuxeriaToggles["No Spread"] then _G.LuxeriaToggles["No Spread"](true) end; notify("No Spread", "On") end)
+    add("unnospread", {}, function() S.noSpread = false; if _G.LuxeriaToggles["No Spread"] then _G.LuxeriaToggles["No Spread"](false) end; notify("No Spread", "Off") end)
 
     -- Execution
     local history, histIdx = {}, 0
@@ -1155,17 +1050,14 @@ do
         input = input:gsub("^%s+", ""):gsub("%s+$", "")
         if input == "" then return end
         if input:sub(1, #S.prefix) == S.prefix then input = input:sub(#S.prefix + 1) end
-        table.insert(history, 1, input)
-        if #history > 50 then table.remove(history) end
+        table.insert(history, 1, input); if #history > 50 then table.remove(history) end
         histIdx = 0
-        local parts = {}
-        for w in input:gmatch("%S+") do table.insert(parts, w) end
-        local name = parts[1] and parts[1]:lower()
-        if not name then return end
+        local parts = {}; for w in input:gmatch("%S+") do table.insert(parts, w) end
+        local name = parts[1] and parts[1]:lower(); if not name then return end
         table.remove(parts, 1)
         local cmd = cmds[name]
         if cmd then
-            local ok, err = pcall(cmd.func, parts, LocalPlayer)
+            local ok, err = pcall(cmd, parts, LocalPlayer)
             if not ok then notify("Error", tostring(err)) end
         else
             notify("Unknown", "'" .. name .. "' — try ;help")
@@ -1173,38 +1065,29 @@ do
     end
 
     cmdInput.FocusLost:Connect(function(enter)
-        if enter then
-            execute(cmdInput.Text)
-            cmdInput.Text = ""
-        end
+        if enter then execute(cmdInput.Text); cmdInput.Text = "" end
     end)
-    UIS.InputBegan:Connect(function(input, gpe)
+    C(UIS.InputBegan:Connect(function(input, gpe)
         if gpe and cmdInput:IsFocused() then
             if input.KeyCode == Enum.KeyCode.Up then
-                histIdx = math.min(histIdx + 1, #history)
-                cmdInput.Text = history[histIdx] or ""
+                histIdx = math.min(histIdx + 1, #history); cmdInput.Text = history[histIdx] or ""
             elseif input.KeyCode == Enum.KeyCode.Down then
-                histIdx = math.max(histIdx - 1, 0)
-                cmdInput.Text = history[histIdx] or ""
+                histIdx = math.max(histIdx - 1, 0); cmdInput.Text = history[histIdx] or ""
             end
         end
-    end)
-    UIS.InputBegan:Connect(function(input, gpe)
+    end))
+    C(UIS.InputBegan:Connect(function(input, gpe)
         if gpe then return end
         if input.KeyCode == Enum.KeyCode.RightShift then gui.Enabled = not gui.Enabled end
-    end)
+    end))
 
     -- Entrance animation
-    main.Size = UDim2.new(0, 0, 0, 0)
-    main.Position = UDim2.new(0.5, 0, 0.5, 0)
+    main.Size = UDim2.new(0, 0, 0, 0); main.Position = UDim2.new(0.5, 0, 0.5, 0)
     TweenService:Create(main, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Size = UDim2.new(0, 620, 0, 480),
-        Position = UDim2.new(0.5, -310, 0.5, -240),
+        Size = UDim2.new(0, 620, 0, 480), Position = UDim2.new(0.5, -310, 0.5, -240),
     }):Play()
 
-    notify("Luxeria v6.0", "Loaded · RightShift to toggle · check Commands tab")
-
-    print("[Luxeria v6.0] ✓ Loaded successfully")
-    print("[Luxeria v6.0] Raycast Hook Installed: " .. tostring(hasRayHook))
-    print("[Luxeria v6.0] Press RightShift to toggle the UI.")
+    notify("Luxeria v6.1", "Loaded · RightShift to toggle")
+    print("[Luxeria v6.1] ✓ Loaded successfully")
+    print("[Luxeria v6.1] Press RightShift to toggle the UI.")
 end
