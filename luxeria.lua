@@ -6,6 +6,12 @@
 	╚══════════════════════════════════════════════════════╝
 ]]
 
+-- NOTE: The Luau LSP warns about ~500 "Undefined global" entries for Roblox
+-- engine APIs (game, Instance, Color3, Vector3, etc.) and executor functions
+-- (getgc, hookfunction, newcclosure, etc.). These are NOT real errors — they
+-- are expected in any Roblox exploit script and have zero runtime impact.
+-- To silence them, see the .luaurc config in this directory.
+
 local SCRIPT_OK, SCRIPT_ERR = pcall(function()
 
 -- ============================
@@ -587,7 +593,6 @@ table.insert(connections, LocalPlayer.CharacterAdded:Connect(onCharacterAdded))
 -- ESP
 -- ============================
 
-	local function createHighlight
 local function createHighlight(color, parent)
 	local h = Instance.new("Highlight")
 	h.Name = "LuxeriaESP"
@@ -2283,6 +2288,8 @@ local function createMultiselectDropdown(parent, title, options, stateTable, onC
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Parent = listFrame
 
+	local isOpen = false
+
 	local function updateSummaryText()
 		local selectedCount = 0
 		for _, opt in ipairs(options) do
@@ -2301,7 +2308,6 @@ local function createMultiselectDropdown(parent, title, options, stateTable, onC
 		dropBtn.Text = textStr .. ((isOpen and "  ▲") or "  ▼")
 	end
 
-	local isOpen = false
 	updateSummaryText()
 
 	dropBtn.MouseButton1Click:Connect(function()
@@ -2719,26 +2725,26 @@ print("[LuxeriaHub] Press G to toggle Silent Aim")
 
 end) -- end pcall
 
-	if not SCRIPT_OK then
-		local errMsg = "[LuxeriaHub] SCRIPT ERROR: " .. tostring(SCRIPT_ERR)
-		print(errMsg)
-		warn(errMsg)
-		-- Try to alert user visually
-		pcall(function()
-			local errGui = Instance.new("ScreenGui")
-			errGui.Name = "LuxeriaError"
-			errGui.ResetOnSpawn = false
-			pcall(function() errGui.Parent = game:GetService("CoreGui") end)
-			if not errGui.Parent then errGui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui") end
-			local errLabel = Instance.new("TextLabel")
-			errLabel.Size = UDim2.new(1, -20, 1, -20)
-			errLabel.Position = UDim2.new(0, 10, 0, 10)
-			errLabel.BackgroundTransparency = 1
-			errLabel.Text = "LUXERIA HUB — ERROR\n\n" .. tostring(SCRIPT_ERR)
-			errLabel.TextColor3 = Color3.fromRGB(255, 60, 60)
-			errLabel.TextSize = 14
-			errLabel.Font = Enum.Font.SourceSans
-			errLabel.TextWrapped = true
-			errLabel.Parent = errGui
-		end)
-	end
+if not SCRIPT_OK then
+	local errMsg = "[LuxeriaHub] SCRIPT ERROR: " .. tostring(SCRIPT_ERR)
+	print(errMsg)
+	warn(errMsg)
+	-- Try to alert user visually
+	pcall(function()
+		local errGui = Instance.new("ScreenGui")
+		errGui.Name = "LuxeriaError"
+		errGui.ResetOnSpawn = false
+		pcall(function() errGui.Parent = game:GetService("CoreGui") end)
+		if not errGui.Parent then errGui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui") end
+		local errLabel = Instance.new("TextLabel")
+		errLabel.Size = UDim2.new(1, -20, 1, -20)
+		errLabel.Position = UDim2.new(0, 10, 0, 10)
+		errLabel.BackgroundTransparency = 1
+		errLabel.Text = "LUXERIA HUB — ERROR\n\n" .. tostring(SCRIPT_ERR)
+		errLabel.TextColor3 = Color3.fromRGB(255, 60, 60)
+		errLabel.TextSize = 14
+		errLabel.Font = Enum.Font.SourceSans
+		errLabel.TextWrapped = true
+		errLabel.Parent = errGui
+	end)
+end
