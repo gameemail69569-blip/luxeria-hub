@@ -257,7 +257,7 @@ do
     end
     C(Players.PlayerRemoving:Connect(function(p) if viewing == p then unview() end end))
 
-    -- ═══════════ REBUILT ESP SYSTEM (FIXED) ═══════════
+    -- ═══════════ REBUILT ESP SYSTEM ═══════════
     local espFolder = Instance.new("Folder")
     espFolder.Name = "LuxeriaESP"
     pcall(function() espFolder.Parent = CoreGui end)
@@ -266,7 +266,6 @@ do
     local tracers = {}
     local hasDrawing = pcall(function() Drawing.new("Line") end)
 
-    -- Unified ESP Loop
     C(RunService.Heartbeat:Connect(function()
         if not S.espEnabled then
             for _, c in ipairs(espFolder:GetChildren()) do c:Destroy() end
@@ -281,7 +280,6 @@ do
                     local espName = "ESP_" .. p.Name
                     local bill = espFolder:FindFirstChild(espName)
                     
-                    -- Create if it doesn't exist
                     if not bill then
                         bill = Instance.new("BillboardGui")
                         bill.Name = espName
@@ -344,12 +342,10 @@ do
                         toolTxt.TextStrokeTransparency = 0.5
                     end
                     
-                    -- Update Adornee (in case character respawned)
                     if bill.Adornee ~= p.Character then
                         bill.Adornee = p.Character
                     end
 
-                    -- Update Data
                     local max = math.max(h.MaxHealth, 1)
                     local pct = math.clamp(h.Health / max, 0, 1)
                     
@@ -371,7 +367,6 @@ do
                     bill.NameLbl.Visible = S.espName
                     bill.NameLbl.Text = p.DisplayName or p.Name
 
-                    -- Tracer Logic
                     if S.espTracer and hasDrawing and theirR then
                         if not tracers[p.Name] then
                             local ok, line = pcall(function() return Drawing.new("Line") end)
@@ -397,7 +392,6 @@ do
                     elseif tracers[p.Name] then
                         tracers[p.Name].Visible = false
                     end
-
                 end
             end
         end
