@@ -36,12 +36,29 @@ _G.UseTeamColor = true
 -- ============================
 -- SHARP FONT CONSTANTS
 -- ============================
+-- Safe font fallback — Gotham may not exist on all executors
+local function safeFont(name)
+	local ok, result = pcall(function() return Enum.Font[name] end)
+	if ok and result then return result end
+	-- Fallbacks
+	local fallbacks = {
+		GothamBlack = "SourceSansBold",
+		GothamBold = "SourceSansBold",
+		GothamSemibold = "SourceSansSemibold",
+		Gotham = "SourceSans",
+		GothamMedium = "SourceSans",
+	}
+	local fallbackName = fallbacks[name] or "SourceSans"
+	local ok2, fallback = pcall(function() return Enum.Font[fallbackName] end)
+	return (ok2 and fallback) or Enum.Font.SourceSans
+end
+
 local FONT = {
-	black = Enum.Font.GothamBlack,
-	bold = Enum.Font.GothamBold,
-	semibold = Enum.Font.GothamSemibold,
-	regular = Enum.Font.Gotham,
-	medium = Enum.Font.GothamMedium,
+	black = safeFont("GothamBlack"),
+	bold = safeFont("GothamBold"),
+	semibold = safeFont("GothamSemibold"),
+	regular = safeFont("Gotham"),
+	medium = safeFont("GothamMedium"),
 }
 
 -- ============================
@@ -528,17 +545,19 @@ pcall(function()
 end)
 
 -- Also check UserInputService for jump
-table.insert(connections, UserInputService.JumpRequest:Connect(function()
-	if infiniteJumpEnabled then
-		local char = LocalPlayer.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if hum then
-			task.spawn(function()
-				onJumpRequest(char, 50)
-			end)
+pcall(function()
+	table.insert(connections, UserInputService.JumpRequest:Connect(function()
+		if infiniteJumpEnabled then
+			local char = LocalPlayer.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hum then
+				task.spawn(function()
+					onJumpRequest(char, 50)
+				end)
+			end
 		end
-	end
-end))
+	end))
+end)
 
 -- Character added hook for speed hack
 local function onCharacterAdded(char)
@@ -567,16 +586,6 @@ table.insert(connections, LocalPlayer.CharacterAdded:Connect(onCharacterAdded))
 -- ============================
 -- ESP
 -- ============================
-
--- ESP objects
-pcall(function()
-	local esp = Instance.new("Highlight")
-	esp.Name = "LuxeriaESP"
-	esp.FillColor = _G.FriendColor or Color3.fromRGB(0, 160, 255)
-	esp.OutlineColor = Color3.fromRGB(255, 255, 255)
-	esp.FillTransparency = 0.4
-	esp.OutlineTransparency = 0
-end)
 
 local function createHighlight(color, parent)
 	local h = Instance.new("Highlight")
@@ -799,7 +808,7 @@ local function toggleInfiniteStamina(val)
 	if val == nil then val = not Settings.infinite_stamina end
 	Settings.infinite_stamina = val
 
-	if staminaConn then staminaConn:Disconnect() staminaConn = nil end
+	if staminaConn then staminaConn:Disconnect(); staminaConn = nil end
 
 	if val then
 		staminaConn = RunService.Heartbeat:Connect(function()
@@ -1246,7 +1255,7 @@ local function startAimbot()
 							setreadonly(mt, false)
 							mt.__namecall = newcclosure(function(s, ...)
 								local method = getnamecallmethod()
-								if not checkcaller() and method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" then
+								if not checkcaller() and (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList") then
 									return vHRP, vHRP.Position
 								end
 								return oldNamecall(s, ...)
@@ -2277,7 +2286,7 @@ local function createMultiselectDropdown(parent, title, options, stateTable, onC
 		local selectedCount = 0
 		for _, opt in ipairs(options) do
 			if stateTable[opt] then
-				selectedCount += 1
+				selectedCount = selectedCount + 1
 			end
 		end
 		local textStr = ""
@@ -2410,7 +2419,7 @@ local weaponOrder = 7
 for name, _ in pairs(WEAPONS) do
 	createButton(combat_tab, name, Color3.fromRGB(36, 40, 54),
 		function() getWeapon(name) end, weaponOrder)
-	weaponOrder += 1
+	weaponOrder = weaponOrder + 1
 end
 
 
@@ -2615,7 +2624,7 @@ local function populatePlayerList()
 				or p.Name:lower():find(filterText, 1, true)
 				or p.DisplayName:lower():find(filterText, 1, true)
 			if matches then
-				index += 1
+				index = index + 1
 				local pBtn = Instance.new("TextButton")
 				pBtn.Size = UDim2.new(1, -4, 0, 20)
 				pBtn.BackgroundTransparency = 1
@@ -2709,9 +2718,26 @@ print("[LuxeriaHub] Press G to toggle Silent Aim")
 
 end) -- end pcall
 
-if SCRIPT_OK then
-	print("[LuxeriaHub] All systems OK")
-else
-	warn("[LuxeriaHub] SCRIPT ERROR: " .. tostring(SCRIPT_ERR))
-	warn("[LuxeriaHub] Check your executor console for details")
+if not SCRIPT_OK then
+	local errMsg = "[LuxeriaHub] SCRIPT ERROR: " .. tostring(SCRIPT_ERR)
+	print(errMsg)
+	warn(errMsg)
+	-- Try to alert user visually
+	pcall(function()
+		local errGui = Instance.new("ScreenGui")
+		errGui.Name = "LuxeriaError"
+		errGui.ResetOnSpawn = false
+		pcall(function() errGui.Parent = game:GetService("CoreGui") end)
+		if not errGui.Parent then errGui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui") end
+		local errLabel = Instance.new("TextLabel")
+		errLabel.Size = UDim2.new(1, -20, 1, -20)
+		errLabel.Position = UDim2.new(0, 10, 0, 10)
+		errLabel.BackgroundTransparency = 1
+		errLabel.Text = "LUXERIA HUB — ERROR\n\n" .. tostring(SCRIPT_ERR)
+		errLabel.TextColor3 = Color3.fromRGB(255, 60, 60)
+		errLabel.TextSize = 14
+		errLabel.Font = Enum.Font.SourceSans
+		errLabel.TextWrapped = true
+		errLabel.Parent = errGui
+	end)
 end
