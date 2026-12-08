@@ -283,7 +283,7 @@ local function isVisible(targetCharacter)
 	local origin = targetHRP.Position
 	local direction = localHRP.Position - origin
 	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Blacklist
+	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { LocalPlayer.Character, targetCharacter }
 	local result = Workspace:Raycast(origin, direction, params)
 	return result == nil
@@ -370,7 +370,7 @@ pcall(function()
 	local hook = newcclosure(function() end)
 	for _, obj in next, getgc(false) do
 		if typeof(obj) == "function" then
-			local ok, source = pcall(debug.info, obj, "s")
+			local ok, source = pcall(function() return debug.info(obj, "s") end)
 			if ok and source and source:find("CharacterCollision") then
 				pcall(hookfunction, obj, hook)
 			end
@@ -545,19 +545,19 @@ pcall(function()
 end)
 
 -- Also check UserInputService for jump
-pcall(function()
-	table.insert(connections, UserInputService.JumpRequest:Connect(function()
-		if infiniteJumpEnabled then
-			local char = LocalPlayer.Character
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			if hum then
-				task.spawn(function()
-					onJumpRequest(char, 50)
-				end)
+	pcall(function()
+		table.insert(connections, UserInputService.JumpRequest:Connect(function()
+			if infiniteJumpEnabled then
+				local char = LocalPlayer.Character
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				if hum then
+					task.spawn(function()
+						onJumpRequest(char, 50)
+					end)
+				end
 			end
-		end
-	end))
-end)
+		end))
+	end)
 
 -- Character added hook for speed hack
 local function onCharacterAdded(char)
@@ -587,6 +587,7 @@ table.insert(connections, LocalPlayer.CharacterAdded:Connect(onCharacterAdded))
 -- ESP
 -- ============================
 
+	local function createHighlight
 local function createHighlight(color, parent)
 	local h = Instance.new("Highlight")
 	h.Name = "LuxeriaESP"
@@ -850,7 +851,7 @@ end)
 pcall(function()
 	for _, obj in next, getgc(true) do
 		if typeof(obj) == "function" then
-			local ok, source = pcall(debug.info, obj, "s")
+			local ok, source = pcall(function() return debug.info(obj, "s") end)
 			if ok and source and (source:find("TasePlayer") or source:find("stunPlayer")) then
 				pcall(hookfunction, obj, function() end)
 			end
@@ -1399,8 +1400,8 @@ resize_handle.ZIndex = 50
 resize_handle.Parent = main_frame
 
 local resizing = false
-local resizeStartPos = Vector2.zero
-local startSize = UDim2.zero
+local resizeStartPos = Vector2.new(0, 0)
+local startSize = UDim2.new(0, 0, 0, 0)
 
 resize_handle.InputBegan:Connect(function(input)
 	if (input.UserInputType == Enum.UserInputType.MouseButton1)
@@ -2706,7 +2707,7 @@ createSectionHeader(misc_tab, "Links", 6)
 createButton(misc_tab, "Discord: " .. DISCORD_INVITE_URL,
 	Color3.fromRGB(50, 90, 160),
 	function()
-		setclipboard and setclipboard(DISCORD_INVITE_URL)
+		if setclipboard then setclipboard(DISCORD_INVITE_URL) end
 	end, 7)
 
 -- ============================
@@ -2718,26 +2719,26 @@ print("[LuxeriaHub] Press G to toggle Silent Aim")
 
 end) -- end pcall
 
-if not SCRIPT_OK then
-	local errMsg = "[LuxeriaHub] SCRIPT ERROR: " .. tostring(SCRIPT_ERR)
-	print(errMsg)
-	warn(errMsg)
-	-- Try to alert user visually
-	pcall(function()
-		local errGui = Instance.new("ScreenGui")
-		errGui.Name = "LuxeriaError"
-		errGui.ResetOnSpawn = false
-		pcall(function() errGui.Parent = game:GetService("CoreGui") end)
-		if not errGui.Parent then errGui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui") end
-		local errLabel = Instance.new("TextLabel")
-		errLabel.Size = UDim2.new(1, -20, 1, -20)
-		errLabel.Position = UDim2.new(0, 10, 0, 10)
-		errLabel.BackgroundTransparency = 1
-		errLabel.Text = "LUXERIA HUB — ERROR\n\n" .. tostring(SCRIPT_ERR)
-		errLabel.TextColor3 = Color3.fromRGB(255, 60, 60)
-		errLabel.TextSize = 14
-		errLabel.Font = Enum.Font.SourceSans
-		errLabel.TextWrapped = true
-		errLabel.Parent = errGui
-	end)
-end
+	if not SCRIPT_OK then
+		local errMsg = "[LuxeriaHub] SCRIPT ERROR: " .. tostring(SCRIPT_ERR)
+		print(errMsg)
+		warn(errMsg)
+		-- Try to alert user visually
+		pcall(function()
+			local errGui = Instance.new("ScreenGui")
+			errGui.Name = "LuxeriaError"
+			errGui.ResetOnSpawn = false
+			pcall(function() errGui.Parent = game:GetService("CoreGui") end)
+			if not errGui.Parent then errGui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui") end
+			local errLabel = Instance.new("TextLabel")
+			errLabel.Size = UDim2.new(1, -20, 1, -20)
+			errLabel.Position = UDim2.new(0, 10, 0, 10)
+			errLabel.BackgroundTransparency = 1
+			errLabel.Text = "LUXERIA HUB — ERROR\n\n" .. tostring(SCRIPT_ERR)
+			errLabel.TextColor3 = Color3.fromRGB(255, 60, 60)
+			errLabel.TextSize = 14
+			errLabel.Font = Enum.Font.SourceSans
+			errLabel.TextWrapped = true
+			errLabel.Parent = errGui
+		end)
+	end
