@@ -202,7 +202,7 @@ local connections = {}
 -- UTILITY FUNCTIONS
 -- ============================
 
-local function playSound(soundId, pitch)
+local function _playSound(soundId, pitch)
 	local sound = Instance.new("Sound")
 	sound.SoundId = "rbxassetid://" .. tostring(soundId)
 	sound.Volume = 0.5
@@ -253,7 +253,7 @@ local function isVisible(targetCharacter)
 	local origin = targetHRP.Position
 	local direction = localHRP.Position - origin
 	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Blacklist
+	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { LocalPlayer.Character, targetCharacter }
 	local result = Workspace:Raycast(origin, direction, params)
 	return result == nil
@@ -340,7 +340,7 @@ pcall(function()
 	local hook = newcclosure(function() end)
 	for _, obj in next, getgc(false) do
 		if typeof(obj) == "function" then
-			local ok, source = pcall(debug.info, obj, "s")
+			local ok, source = pcall(function() return debug.info(obj, "s") end)
 			if ok and source and source:find("CharacterCollision") then
 				pcall(hookfunction, obj, hook)
 			end
@@ -1325,9 +1325,9 @@ local AutoShootRaycastInProgress = false
 local function updateAmmoLabel(weapon, currentAmmo)
 	local ok, gunFrame = pcall(function()
 		return LocalPlayer.PlayerGui:WaitForChild("Home", 3)
-			:WaitForChild("hud", 3)
-			:WaitForChild("BottomRightFrame", 3)
-			:WaitForChild("GunFrame", 3)
+		:WaitForChild("hud", 3)
+		:WaitForChild("BottomRightFrame", 3)
+		:WaitForChild("GunFrame", 3)
 	end)
 	if not ok or not gunFrame then return end
 	local bulletsLabel = gunFrame:FindFirstChild("BulletsLabel")
@@ -1367,7 +1367,7 @@ end
 
 local function performAutoShot(weapon)
 	if not weapon or not shootRemote then return end
-	local closestPlayer, closestPart, closestPosition = getClosestPlayer(Settings.fov_size)
+	local _, closestPart, closestPosition = getClosestPlayer(Settings.fov_size)
 	if not closestPart then return end
 
 	local behavior = weapon:GetAttribute("Behavior")
@@ -1438,7 +1438,7 @@ RunService.Heartbeat:Connect(function()
 	if not shootRemote then return end
 	if not Settings.enabled or not Settings.autoshoot then return end
 
-	local closestPlayer, closestPart = getClosestPlayer(Settings.fov_size)
+	local _, closestPart = getClosestPlayer(Settings.fov_size)
 	if not closestPart then return end
 
 	local char = LocalPlayer.Character
@@ -1590,8 +1590,8 @@ local function loadCharacter(v)
 		end
 	end
 	updateNameTag()
-	local update = v.Character.Humanoid.Changed:Connect(updateNameTag)
-	table.insert(connections, update)
+	local nameUpdate = v.Character.Humanoid.Changed:Connect(updateNameTag)
+	table.insert(connections, nameUpdate)
 	return
 end
 
@@ -1735,7 +1735,7 @@ resize_handle.Parent = main_frame
 
 local resizing = false
 local resizeStartPos = Vector2.zero
-local startSize = UDim2.zero
+local startSize = UDim2.new(0, 0, 0, 0)
 
 resize_handle.InputBegan:Connect(function(input)
 	if (input.UserInputType == Enum.UserInputType.MouseButton1)
@@ -2353,7 +2353,7 @@ end
 -- Color Picker
 local function createColorPicker(parent, title, defaultColor, onChange, order)
 	local h, s, v = defaultColor:ToHSV()
-	local isOpen = false
+	local colorOpen = false
 
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 32)
@@ -2481,16 +2481,16 @@ local function createColorPicker(parent, title, defaultColor, onChange, order)
 	)
 
 	headerBtn.MouseButton1Click:Connect(function()
-		isOpen = not isOpen
-		arrow.Text = (isOpen and "▲") or "▼"
-		local targetHeight = (isOpen and 110) or 32
+		colorOpen = not colorOpen
+		arrow.Text = (colorOpen and "▲") or "▼"
+		local targetHeight = (colorOpen and 110) or 32
 		TweenService:Create(frame, TweenInfo.new(0.15,
 			Enum.EasingStyle.Quart,
 			Enum.EasingDirection.Out),
 			{ Size = UDim2.new(1, 0, 0, targetHeight) }
 		):Play()
 		if not is_minimized then
-			local mainTargetH = (isOpen and (default_expanded_height + 80))
+			local mainTargetH = (colorOpen and (default_expanded_height + 80))
 				or default_expanded_height
 			expanded_size = UDim2.new(0, 580, 0, mainTargetH)
 			TweenService:Create(main_frame, TweenInfo.new(0.15,
@@ -2646,15 +2646,15 @@ local function createMultiselectDropdown(parent, title, options, stateTable, onC
 		else
 			textStr = selectedCount .. " Selected"
 		end
-		dropBtn.Text = textStr .. ((isOpen and "  ▲") or "  ▼")
+		dropBtn.Text = textStr .. ((dropOpen and "  ▲") or "  ▼")
 	end
 
-	local isOpen = false
+	local dropOpen = false
 	updateSummaryText()
 
 	dropBtn.MouseButton1Click:Connect(function()
-		isOpen = not isOpen
-		listFrame.Visible = isOpen
+		dropOpen = not dropOpen
+		listFrame.Visible = dropOpen
 		updateSummaryText()
 	end)
 
@@ -3048,7 +3048,7 @@ createSectionHeader(misc_tab, "Links", 6)
 createButton(misc_tab, "Discord: " .. DISCORD_INVITE_URL,
 	Color3.fromRGB(50, 90, 160),
 	function()
-		setclipboard and setclipboard(DISCORD_INVITE_URL)
+		if setclipboard then setclipboard(DISCORD_INVITE_URL) end
 	end, 7)
 
 -- ============================
