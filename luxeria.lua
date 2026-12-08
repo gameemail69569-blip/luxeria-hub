@@ -1,9 +1,11 @@
 --[[
-	╔═══════════════════════════════════════════╗
+	╔════════��══════════════════════════════════╗
 	║          LUXERIA HUB - PRISON LIFE        ║
 	║         Client-Sided Utility Script        ║
 	╚═══════════════════════════════════════════╝
 ]]
+
+local SCRIPT_OK, SCRIPT_ERR = pcall(function()
 
 -- ============================
 -- SERVICES
@@ -3052,6 +3054,15 @@ createButton(misc_tab, "Discord: " .. DISCORD_INVITE_URL,
 -- ============================
 -- CLEANUP
 -- ============================
-print("Luxeria Hub loaded successfully!")
-print("Press RightAlt to hide UI, RightShift to minimize")
-print("Press G to toggle Silent Aim")
+print("[LuxeriaHub] Script loaded successfully!")
+print("[LuxeriaHub] Press RightAlt to hide UI, RightShift to minimize")
+print("[LuxeriaHub] Press G to toggle Silent Aim")
+
+end) -- end pcall
+
+if SCRIPT_OK then
+	print("[LuxeriaHub] All systems OK")
+else
+	warn("[LuxeriaHub] SCRIPT ERROR: " .. tostring(SCRIPT_ERR))
+	warn("[LuxeriaHub] Check your executor console for details")
+end
